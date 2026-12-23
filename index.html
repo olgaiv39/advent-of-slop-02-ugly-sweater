@@ -1,22 +1,119 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>My Advent of AI Slop entry</title>
-    <meta name="description" content="Made for Advent of AI Slop, December 2026." />
-    <meta property="og:type" content="website" />
-    <meta property="og:title" content="My Advent of AI Slop entry" />
-    <meta property="og:description" content="Made for Advent of AI Slop, December 2026." />
-    <meta property="og:url" content="%VITE_SITE_URL%/" />
-    <meta property="og:image" content="%VITE_SITE_URL%/preview.png" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <script type="module" src="./src/badge.ts"></script>
-    <script type="module" src="./src/main.ts"></script>
-  </head>
-  <body>
-    <!-- day: the day of December this was made for, 1 to 24. name: the title of that day. -->
-    <advent-badge day="1" name="Living fishtank"></advent-badge>
-    <main id="app"></main>
-  </body>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knit Happens — The Algorithmic Knitting Studio</title>
+  <meta name="description" content="Knit an improbable Christmas sweater from geometry, cellular automata or your own colourwork.">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Knit Happens">
+  <meta property="og:description" content="The Algorithmic Knitting Studio. Winter colourwork, with consequences.">
+  <meta property="og:url" content="%VITE_SITE_URL%/">
+  <meta property="og:image" content="%VITE_SITE_URL%/preview.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <script type="module" src="./src/badge.ts"></script>
+  <script type="module" src="./src/main.ts"></script>
+</head>
+<body>
+  <advent-badge day="2" name="Ugly Sweater"></advent-badge>
+  <main>
+    <header class="masthead">
+      <div class="edition">
+        <svg viewBox="0 0 42 38" aria-hidden="true"><path d="M20 31C8 33 4 25 6 18c2-9 10-13 18-11 13 3 12 21 3 23C15 34 8 19 13 12c6-8 19 1 17 10-2 8-14 8-14 0 0-5 6-7 10-4m-2 13c4 3 10 5 15 1M9 10l23 24M34 4 9 33" fill="none" stroke="currentColor" stroke-width="1.45" stroke-linecap="round"/></svg>
+        <span>Winter workshop<br><b>Vol. 02 · Colourwork</b></span>
+      </div>
+      <div class="title-block"><h1>Knit Happens<span>.</span></h1><p>The Algorithmic Knitting Studio</p></div>
+      <p class="intro">Christmas sweaters, spun from code.<br>Choose a pattern and make it your own.</p>
+    </header>
+
+    <div class="workspace">
+      <section class="view" aria-label="Sweater preview">
+        <div class="view-title"><div><span class="overline">On the worktable</span><h2 id="design-name">Grandma’s Algorithm</h2></div>
+          <div class="zoom" role="group" aria-label="Preview zoom">
+            <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+            <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+            <button type="button" id="zoom-reset" aria-label="Reset preview zoom">↺</button>
+          </div>
+        </div>
+        <div class="stage" id="stage" tabindex="0" aria-label="Knitted sweater. Use + or − to zoom and arrow keys to pan." aria-describedby="design-name">
+          <svg class="marks" viewBox="0 0 1000 743" preserveAspectRatio="none" aria-hidden="true">
+            <path d="M30 46V30h16m908 0h16v16m0 651v16h-16m-908 0H30v-16M500 20v27m0 649v27M20 371h26m908 0h26" fill="none" stroke="currentColor" stroke-width="1.15"/>
+            <path d="M70 679h860M194 54h612" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="2 7"/>
+          </svg>
+          <span class="stage-label top">FIG. 01 &nbsp; / &nbsp; FRONT</span>
+          <span class="stage-label bottom" id="stage-label">COLOURWORK SPECIMEN</span>
+          <div id="garment-wrap">
+            <canvas id="sweater" role="img" aria-label="Generated colourwork sweater"></canvas>
+            <svg id="thread" viewBox="0 0 1000 743" aria-hidden="true" hidden><path id="thread-yarn" fill="none" stroke-width="2.3" stroke-linecap="round"/><path id="thread-needle" fill="none" stroke="#83613c" stroke-width="3" stroke-linecap="round"/></svg>
+          </div>
+        </div>
+        <div class="knitting" aria-label="Knitting animation">
+          <div class="knit-actions">
+            <button class="solid" type="button" id="knit">Knit it <span aria-hidden="true">↗</span></button>
+            <button class="quiet" type="button" id="skip" disabled>Skip</button>
+          </div>
+          <label class="knit-speed">Speed <input id="knit-speed" type="range" min="1" max="4" value="2" aria-label="Knitting speed"></label>
+          <label class="sound"><input type="checkbox" id="sound"> Needle sound</label>
+        </div>
+      </section>
+
+      <section class="studio" aria-label="Design controls">
+        <header class="studio-title"><div><span class="overline">The studio</span><h2>Design bench</h2></div><button type="button" id="fold-studio" aria-expanded="true" aria-controls="studio-settings">Collapse</button></header>
+        <div id="studio-settings">
+        <div class="tabs" role="tablist" aria-label="Design settings">
+          <button role="tab" id="tab-pattern" aria-controls="panel-pattern" aria-selected="true">Pattern</button>
+          <button role="tab" id="tab-yarn" aria-controls="panel-yarn" aria-selected="false" tabindex="-1">Yarn</button>
+          <button role="tab" id="tab-finish" aria-controls="panel-finish" aria-selected="false" tabindex="-1">Finish</button>
+        </div>
+        <div class="tab-panel" id="panel-pattern" role="tabpanel" aria-labelledby="tab-pattern">
+          <label class="setting">Readymade design <select id="preset"></select></label>
+          <label class="setting">Pattern generator <select id="mode"></select></label>
+          <div id="mode-options"></div>
+          <details class="algorithm">
+            <summary>How does this pattern work?</summary>
+            <p id="explanation"></p>
+            <canvas id="demo" width="216" height="90" role="img" aria-label="The selected algorithm’s stitch output"></canvas>
+          </details>
+        </div>
+        <div class="tab-panel" id="panel-yarn" role="tabpanel" aria-labelledby="tab-yarn" hidden>
+          <label class="setting">Yarn collection <select id="palette"></select></label>
+          <div id="swatches" class="swatches" aria-label="Edit or lock yarn colours"></div>
+          <button type="button" class="outline" id="shuffle">Shuffle unlocked yarns</button>
+          <label class="setting range">Stitch density <output id="density-value"></output><input id="density" type="range" min="35" max="85"></label>
+          <div class="seed-line"><label class="setting">Seed <input id="seed" type="number" min="0" max="4294967295" step="1" inputmode="numeric"></label><button class="outline" type="button" id="randomize">Randomise</button></div>
+        </div>
+        <div class="tab-panel" id="panel-finish" role="tabpanel" aria-labelledby="tab-finish" hidden>
+          <div class="exports">
+            <button type="button" data-export="sweater">Sweater PNG <span>Transparent · 3000 × 2229</span></button>
+            <button type="button" data-export="postcard">Christmas postcard <span>Editorial PNG</span></button>
+            <button type="button" data-export="chart">Printable chart <span>Numbered colourwork grid · PNG</span></button>
+            <button type="button" data-export="json">Configuration <span>Download JSON</span></button>
+          </div>
+          <p class="chart-note">For decorative colourwork. Follow separate instructions for garment construction.</p>
+          <div class="finish-actions">
+            <button class="outline" type="button" id="import-button">Import JSON</button>
+            <input id="import" type="file" accept=".json,application/json" hidden>
+            <button class="outline" type="button" id="share-design">Copy design link</button>
+            <button class="quiet" type="button" id="reset">Reset design</button>
+          </div>
+        </div>
+
+        <section class="ugliness" aria-labelledby="ugly-title">
+          <div class="ugly-head"><label id="ugly-title" for="ugly">How ugly should it be?</label><output id="ugly-score" aria-label="Fictional ugliness score"></output></div>
+          <input type="range" id="ugly" min="0" max="100" step="1" list="ugly-ticks">
+          <datalist id="ugly-ticks"><option value="0"></option><option value="25"></option><option value="50"></option><option value="75"></option><option value="100"></option></datalist>
+          <div class="scale" aria-hidden="true"><span>Respectable</span><span>HR incident</span></div>
+          <div class="ugly-footer"><output id="ugly-level" for="ugly"></output><button type="button" id="worse" class="outline">Make it worse</button></div>
+          <p id="metrics"></p>
+        </section>
+        <p id="notice" role="status" hidden></p>
+        </div>
+      </section>
+    </div>
+
+    <footer><span>Knit Happens · The Algorithmic Knitting Studio</span><span>Five yarns. No dress code.</span></footer>
+  </main>
+</body>
 </html>
