@@ -6,6 +6,10 @@ Design an improbable Christmas sweater in a browser-based colourwork workshop. T
 
 [Open the live studio](https://olgaiv39.github.io/advent-of-slop-02-ugly-sweater/)
 
+[![Three knitted sweaters in Nordic, binary and glitch patterns](public/preview.png)](https://olgaiv39.github.io/advent-of-slop-02-ugly-sweater/)
+
+[Desktop](screenshots/desktop.jpg) · [Mobile](screenshots/mobile.jpg) · [Nordic](screenshots/nordic.jpg) · [Cellular automata](screenshots/cellular.jpg) · [Maximum ugliness](screenshots/maximum.jpg) · [Printable chart](screenshots/printable-chart.png)
+
 ## Pattern algorithms
 
 - **Nordic Geometry** repeats geometric ornaments with adjustable density, repetition and mirrored motifs.
@@ -27,8 +31,10 @@ Choose a preset or generator in **Pattern**. Adjust colour, locks, stitch densit
 
 TypeScript, Canvas and SVG render the patterns and garment locally. Seeded generators make designs reproducible. The renderer caches yarn stitches and reveals an existing garment image during the animation. Needle sounds use Web Audio. Artwork and patterns were made for this page.
 
-Sharing and GitHub Pages publishing use the [Advent of AI Slop template](https://github.com/QuesmaOrg/advent-of-slop-template).
-
 Made with GPT-6 in Codex. Token usage was unavailable in the session.
 
+## Local development
+
 Run `pnpm install --frozen-lockfile`, then `pnpm dev` for local work or `pnpm build` for production.
+
+[Advent of AI Slop · Day 2 · Ugly Sweater](https://advent-of-slop.quesma.com/day/2/)
