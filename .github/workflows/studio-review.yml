@@ -1,45 +1,45 @@
-name: Review the knitting studio
+name: Verify the published knitting studio
 on:
   push:
     branches: [studio-review]
     paths:
-      - src/**
-      - index.html
-      - .github/studio-review.cjs
-      - .github/studio-review/algorithms.mjs
       - .github/workflows/studio-review.yml
+permissions:
+  contents: read
 jobs:
-  verify:
+  verify-live:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
-    permissions:
-      contents: write
+    timeout-minutes: 5
+    env:
+      STUDIO_URL: https://olgaiv39.github.io/advent-of-slop-02-ugly-sweater/
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: node .github/studio-review/algorithms.mjs
-      - name: Test the production build in Chrome
+      - name: Verify the published page, metadata and social image
         run: |
-          mkdir -p "$RUNNER_TEMP/plate/advent-of-slop-02-ugly-sweater"
-          cp -a dist/. "$RUNNER_TEMP/plate/advent-of-slop-02-ugly-sweater/"
-          python3 -m http.server 4173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/plate" &
+          for attempt in $(seq 1 36); do
+            if curl -fsS "$STUDIO_URL" -o "$RUNNER_TEMP/plate.html" \
+              && grep -Fq '<title>Knit Happens — The Algorithmic Knitting Studio</title>' "$RUNNER_TEMP/plate.html" \
+              && curl -fsS "${STUDIO_URL}preview.png" -o "$RUNNER_TEMP/preview.png" \
+              && test "$(git hash-object "$RUNNER_TEMP/preview.png")" = "bffd5ccb4b62afe12aacc9fe5f37140af3e9290a"; then
+              break
+            fi
+            sleep 3
+          done
+          grep -F '<title>Knit Happens — The Algorithmic Knitting Studio</title>' "$RUNNER_TEMP/plate.html"
+          test "$(git hash-object "$RUNNER_TEMP/preview.png")" = "bffd5ccb4b62afe12aacc9fe5f37140af3e9290a"
+          node -e 'const p=require("fs").readFileSync(process.argv[1]); require("assert").deepStrictEqual([p.readUInt32BE(16),p.readUInt32BE(20)],[1200,630]);' "$RUNNER_TEMP/preview.png"
+          git fetch --depth=1 origin main
+          printf 'PUBLISHED_GIT_OBJECT='
+          git cat-file commit FETCH_HEAD | base64 -w0
+          printf '\n'
+      - name: Open and exercise the published page in Chrome
+        run: |
           export STUDIO_CHROME_PROFILE="$RUNNER_TEMP/chrome"
           google-chrome --headless --no-sandbox --disable-dev-shm-usage --disable-gpu --disable-background-networking --hide-scrollbars --remote-debugging-port=0 --user-data-dir="$STUDIO_CHROME_PROFILE" about:blank >"$RUNNER_TEMP/chrome.log" 2>&1 &
           trap 'kill $(jobs -p) 2>/dev/null || true' EXIT
           node .github/studio-review.cjs || { cat "$RUNNER_TEMP/chrome.log"; exit 1; }
-      - name: Publish screenshots to the review branch
-        if: always()
-        run: |
-          git config user.name 'github-actions[bot]'
-          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          test -d screenshots || exit 0
-          git add screenshots public/preview.png
-          git diff --cached --quiet && exit 0
-          git commit -m 'Capture the knitting studio, swatches and chart'
-          git push origin HEAD:studio-review
