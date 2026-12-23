@@ -45,7 +45,7 @@ h1 span { color: var(--wine); }
 .zoom button + button { border-left: 1px solid var(--line); }
 .stage {
   background: var(--stage) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='170' height='171'%3E%3Cfilter id='t'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.79' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath d='M0 0h170v171H0z' filter='url(%23t)' opacity='.14'/%3E%3C/svg%3E");
-  position: relative; aspect-ratio: 1000/743; overflow: hidden; border: 1px solid var(--line);
+  position: relative; width: 100%; aspect-ratio: 1000/743; overflow: hidden; border: 1px solid var(--line);
   touch-action: pan-y;
 }
 .stage.zoomed { cursor: grab; touch-action: none; }

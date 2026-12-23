@@ -51,14 +51,24 @@ function notice(message: string) {
   notifyTimer = window.setTimeout(() => { box.hidden = true; }, 5400);
 }
 
+function writeDesign() {
+  savedTimer = 0;
+  try { localStorage.setItem(storageKey, JSON.stringify(design)); }
+  catch { /* Keep the current design usable in a private browsing context. */ }
+}
+
 function persist(edit = true) {
   if (edit && location.hash.startsWith('#d=')) history.replaceState(null, '', location.pathname + location.search);
   window.clearTimeout(savedTimer);
-  savedTimer = window.setTimeout(() => {
-    try { localStorage.setItem(storageKey, JSON.stringify(design)); }
-    catch { /* Keep the current design usable in a private browsing context. */ }
-  }, 100);
+  savedTimer = window.setTimeout(writeDesign, 100);
 }
+
+window.addEventListener('pagehide', () => {
+  if (savedTimer) {
+    window.clearTimeout(savedTimer);
+    writeDesign();
+  }
+});
 
 function label() {
   return currentPreset < 0 ? modes[design.mode] : presets[currentPreset]!.name;
@@ -804,4 +814,5 @@ window.addEventListener('hashchange', () => {
 
 sync();
 resetZoom();
+persist(false);
 if (startingNote) notice(startingNote);

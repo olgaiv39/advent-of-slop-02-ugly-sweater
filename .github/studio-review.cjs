@@ -138,7 +138,7 @@ async function browser() {
         return [document.documentElement.scrollWidth, stage.x, stage.right, stage.width, controls.width];
       })()`);
       assert(layout[0] <= width && layout[1] >= 0 && layout[2] <= width);
-      assert(layout[3] / (layout[3] + layout[4]) > (width >= 1280 ? .64 : .43));
+      assert(layout[3] / (layout[3] + layout[4]) > (width >= 1280 ? .64 : .43), JSON.stringify({ width, height, layout }));
       if (width >= 1280) assert(await query('.knitting', 'el.getBoundingClientRect().bottom <= innerHeight'));
       if (!process.env.STUDIO_URL && width === 390) await shot('screenshots/mobile.jpg');
     }
