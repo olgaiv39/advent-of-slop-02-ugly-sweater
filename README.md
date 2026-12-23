@@ -1,32 +1,34 @@
-# My Advent of AI Slop entry
+# Knit Happens
 
-A template for [Advent of AI Slop](https://advent-of-slop.quesma.com): one small web page a day, 1 to 24 December
-2026, built with any AI tool and published on your own GitHub Pages. One copy of this template per day.
+*The Algorithmic Knitting Studio*
 
-1. **Use this template** (the green button above) to make your own copy. Owner: you. Visibility: public. Name: the
-   one shown behind the day's door, such as `advent-of-slop-01-living-fishtank`.
-2. Switch on publishing, as below.
-3. Tell your coding agent what you want to build, and give it the instructions shown next to the day's idea.
+Design an improbable Christmas sweater in a browser-based colourwork workshop. The procedural sweater has separate knitted panels, shaped sleeves, ribbing and a cast-on animation.
 
-## Publishing
+[Open the live studio](https://olgaiv39.github.io/advent-of-slop-02-ugly-sweater/)
 
-Every push to `main` publishes the page at `https://<you>.github.io/<repository>/`. GitHub needs it switched on
-once per repository:
+## Pattern algorithms
 
-- **Settings > Pages > Source: GitHub Actions**
-- or, with the GitHub CLI: `gh api -X POST "repos/{owner}/{repo}/pages" -f build_type=workflow`
+- **Nordic Geometry** repeats geometric ornaments with adjustable density, repetition and mirrored motifs.
+- **Cellular Automata** computes elementary rules 0–255 on a wrapping row. Five classic rules and four starting rows are supplied.
+- **Game of Life** uses Conway’s B3/S23 rule on a wrapping square grid. Play, pause, restart or freeze a generation.
+- **Fractal Christmas** plots Sierpiński triangles, Pascal parity, recursive Koch edges or symmetric branching trees.
+- **Glitch Christmas** uses seeded row displacements, yarn substitutions and misplaced ornaments.
+- **Design Your Own** repeats a mouse, touch or keyboard-editable tile with flood fill, symmetry and undo/redo.
 
-If a "Publish" run failed before that, open it in the **Actions** tab and press **Re-run all jobs**.
+## Controls and exports
 
-## More
+Choose a preset or generator in **Pattern**. Adjust colour, locks, stitch density and the numeric seed in **Yarn**. The ugliness slider changes motif density, colliding ornaments and yarn substitutions. Its score is a fictional metric derived from the resulting design.
 
-Step by step, from no GitHub account at all: [how to start](https://advent-of-slop.quesma.com/start/).
+**Knit it** animates the construction from the waistband upwards. Speed and optional needle sounds are available below the worktable. Use the preview zoom buttons and drag to pan, or focus the preview and use +, −, 0 and the arrow keys.
 
-It is Vite and TypeScript with pnpm, and a workflow that publishes every push to `main`. What you build is yours
-to choose. Details for you and your agent: [AGENTS.md](AGENTS.md).
+**Finish** offers a transparent 3000 × 2229 sweater PNG, a postcard, a printable decorative colourwork chart and JSON export or import. The chart provides colour placement only. The latest design is saved in this browser, and **Copy design link** encodes it in a shareable URL.
 
-```sh
-pnpm install
-pnpm dev      # http://localhost:5173/
-pnpm build
-```
+## Implementation and sources
+
+TypeScript, Canvas and SVG render the patterns and garment locally. Seeded generators make designs reproducible. The renderer caches yarn stitches and reveals an existing garment image during the animation. Needle sounds use Web Audio. Artwork and patterns were made for this page.
+
+Sharing and GitHub Pages publishing use the [Advent of AI Slop template](https://github.com/QuesmaOrg/advent-of-slop-template).
+
+Made with GPT-6 in Codex. Token usage was unavailable in the session.
+
+Run `pnpm install --frozen-lockfile`, then `pnpm dev` for local work or `pnpm build` for production.
