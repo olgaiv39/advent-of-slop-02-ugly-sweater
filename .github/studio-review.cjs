@@ -116,7 +116,7 @@ async function browser() {
         await e(`(() => {
           const stage = document.querySelector('.stage');
           window.captureStyle = document.createElement('style');
-          captureStyle.textContent = 'main{width:100%;margin:0;padding:0}.masthead,.view-title,.knitting,.studio,footer,advent-badge{display:none}.workspace{display:block;margin:0}.view{position:static}.stage{width:100vw;height:100vh;aspect-ratio:auto}.stage-label{display:none}';
+          captureStyle.textContent = 'main{width:100%;margin:0;padding:0}.masthead,.view-title,.knitting,.studio,footer,advent-badge{display:none}.workspace{display:block;margin:0}.view{position:static}.stage{width:100vw;height:100vh;max-height:none;aspect-ratio:auto}.stage-label{display:none}';
           document.head.append(captureStyle);
         })()`);
         await view(950, 706);
@@ -139,6 +139,7 @@ async function browser() {
       })()`);
       assert(layout[0] <= width && layout[1] >= 0 && layout[2] <= width);
       assert(layout[3] / (layout[3] + layout[4]) > (width >= 1280 ? .64 : .43));
+      if (width >= 1280) assert(await query('.knitting', 'el.getBoundingClientRect().bottom <= innerHeight'));
       if (!process.env.STUDIO_URL && width === 390) await shot('screenshots/mobile.jpg');
     }
     await click('#fold-studio');
@@ -155,8 +156,8 @@ async function browser() {
       await view(1200, 630);
       await e(`(() => {
         const images = ${JSON.stringify(images)};
-        document.body.innerHTML = '<div id="lookbook"><header><b>WINTER WORKSHOP / VOL. 02</b><h1>Knit Happens<span>.</span></h1><p>The Algorithmic Knitting Studio</p></header><div class="lineup"></div></div>';
-        document.head.insertAdjacentHTML('beforeend', '<style>html,body{overflow:hidden}#lookbook{margin:23px;border:1px solid #aa987a;height:584px;text-align:center;background:#e8dfcd;padding:13px 15px;color:#273c30}#lookbook b,#lookbook figcaption{font:700 13px Courier New;letter-spacing:2px;color:#873836}#lookbook h1{font-size:76px;margin:6px 0 2px}#lookbook p{font:italic 22px Georgia;margin:5px 0}#lookbook .lineup{display:grid;grid-template-columns:repeat(3,1fr);margin:7px 0}#lookbook figure{margin:0;min-width:0}#lookbook figure+figure{border-left:1px dashed #aa987a}#lookbook img{width:100%;height:378px;object-fit:contain;filter:drop-shadow(3px 8px 6px #3920203f)}#lookbook figcaption{margin-top:-17px}</style>');
+        document.body.insertAdjacentHTML('beforeend', '<div id="lookbook"><header><b>WINTER WORKSHOP / VOL. 02</b><h1>Knit Happens<span>.</span></h1><p>The Algorithmic Knitting Studio</p></header><div class="lineup"></div></div>');
+        document.head.insertAdjacentHTML('beforeend', '<style>html,body{overflow:hidden}main,advent-badge{visibility:hidden}#lookbook{position:absolute;inset:23px;margin:0;border:1px solid #aa987a;height:584px;text-align:center;background:#e8dfcd;padding:13px 15px;color:#273c30}#lookbook b,#lookbook figcaption{font:700 13px Courier New;letter-spacing:2px;color:#873836}#lookbook h1{font-size:76px;margin:6px 0 2px}#lookbook p{font:italic 22px Georgia;margin:5px 0}#lookbook .lineup{display:grid;grid-template-columns:repeat(3,1fr);margin:7px 0}#lookbook figure{margin:0;min-width:0}#lookbook figure+figure{border-left:1px dashed #aa987a}#lookbook img{width:100%;height:378px;object-fit:contain;filter:drop-shadow(3px 8px 6px #3920203f)}#lookbook figcaption{margin-top:-17px}</style>');
         ['NORDIC GEOMETRY','CHRISTMAS IN BINARY','ABSOLUTELY UNWEARABLE'].forEach((name, i) => {
           const figure = document.createElement('figure');
           const picture = new Image(); picture.src = images[i];
@@ -305,6 +306,7 @@ async function browser() {
     const { nodeId } = await call('DOM.querySelector', { nodeId: root.nodeId, selector: '#import' });
     await call('DOM.setFileInputFiles', { nodeId, files: [customFile] });
     await eventually(async () => (await current())?.seed === 414141);
+    await call('Page.navigate', { url: 'about:blank' });
     await nav();
     assert.equal(await query('#ugly', 'el.value'), '75');
     assert.equal(await query('#seed', 'el.value'), '414141');
@@ -320,6 +322,9 @@ async function browser() {
     const share = await e('location.hash ? location.href : navigator.clipboard.readText()');
     assert.match(share, /#d=/);
     const shared = await current();
+    await click('#reset');
+    await eventually(async () => (await current())?.seed === 2412);
+    await call('Page.navigate', { url: 'about:blank' });
     await nav(share);
     assert.equal(await query('#seed', 'el.value'), String(shared.seed));
     assert.equal(await query('#ugly', 'el.value'), String(shared.ugly));
