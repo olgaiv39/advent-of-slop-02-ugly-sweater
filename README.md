@@ -38,3 +38,7 @@ Made with GPT-6 in Codex. Token usage was unavailable in the session.
 Run `pnpm install --frozen-lockfile`, then `pnpm dev` for local work or `pnpm build` for production.
 
 [Advent of AI Slop · Day 2 · Ugly Sweater](https://advent-of-slop.quesma.com/day/2/)
+
+## Docker
+
+Run `docker compose up --build` to serve the production build locally. See the [Docker guide](docs/docker.md) for the port, development and validation commands.
