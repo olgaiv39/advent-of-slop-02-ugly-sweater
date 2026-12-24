@@ -19,6 +19,8 @@ Keep the title, description, Open Graph metadata, `src/badge.ts` script and `<ad
 
 Keep `public/preview.png` at 1200 × 630 and refresh it when the sweater visuals change. It doubles as the README cover. Credit any external assets with source links in the README and document the model, agent and available token usage.
 
-## Publishing
+## Review and publication
 
-Push to `main` after a successful build. GitHub Actions publishes the site through `.github/workflows/pages.yml`. Verify the [live studio](https://olgaiv39.github.io/advent-of-slop-02-ugly-sweater/) after deployment. The owner handles calendar submission.
+Open one focused pull request from the task branch. Run the build and the checks listed in [development](docs/development.md). Keep QA captures in Actions artifacts. Use the existing task branch for fixes and validation.
+
+The repository owner reviews, merges and decides whether to remove branches. GitHub Pages builds and verifies releases from main through `.github/workflows/pages.yml`.
