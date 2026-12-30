@@ -155,3 +155,18 @@ test('superseded sources share one outstanding task and complete only the final 
     board => published.push({ seed: 33, board }), tasks.nextTask, tasks.now);
   assert.deepEqual(published.at(-1), { seed: 33, board: replacement });
 });
+
+test('budget exhaustion one step before target does not publish an intermediate oscillator', async () => {
+  const horizontal = board(points([[4,5],[5,5],[6,5]]));
+  const vertical = board(points([[5,4],[5,5],[5,6]]));
+  assert.deepEqual(stepLife(horizontal, side), vertical);
+  const replay = new LifeReplay();
+  const tasks = simulatedTasks();
+  const published = [];
+  let tick = 0;
+  replay.request('blinker', () => horizontal, 2, state => published.push(state), tasks.nextTask, () => tick += 4);
+  assert.deepEqual(published, []);
+  assert.equal(tasks.pending, 1);
+  await tasks.drain();
+  assert.deepEqual(published, [horizontal]);
+});
