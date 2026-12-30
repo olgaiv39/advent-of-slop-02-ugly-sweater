@@ -503,6 +503,8 @@ function lifeStep() {
 }
 
 function buildEditor() {
+  editorCursor.x = Math.min(editorCursor.x, design.tileWidth - 1);
+  editorCursor.y = Math.min(editorCursor.y, design.tileHeight - 1);
   optionPanel.innerHTML = `<div class="editor">
     <div class="paint-colors" id="paint-colors" role="group" aria-label="Paint yarn"></div>
     <div class="action-row" role="group" aria-label="Paint tools">

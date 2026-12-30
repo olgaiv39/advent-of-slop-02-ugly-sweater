@@ -103,6 +103,19 @@ module.exports = async ({page, assert, base, touch}) => {
     assert.deepEqual(duringEdit,expected);
     const afterEdit = await exportChart(page,false);
     assert.notDeepEqual(afterEdit,expected);
+
+    await page.locator('#tab-pattern').click();
+    const corner = await grid.boundingBox();
+    assert.ok(corner);
+    await grid.click({position:{x:corner.width-4,y:corner.height-4}});
+    await page.locator('#preset').selectOption('8');
+    await grid.press('Space');
+    await page.locator('#tab-finish').click();
+    const downloaded = page.waitForEvent('download');
+    await page.locator('[data-export=json]').click();
+    const tile = JSON.parse(await readFile(await (await downloaded).path(),'utf8'));
+    assert.equal(tile.tile[(tile.tileHeight-1)*24+tile.tileWidth-1],4);
+    assert.equal(tile.tile[575],0);
   }
 
   if (!touch) {
