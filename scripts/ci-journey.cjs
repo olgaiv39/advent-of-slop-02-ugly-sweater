@@ -34,6 +34,23 @@ module.exports = async ({page, assert, base, touch}) => {
   assert.equal(await mode.inputValue(),next);
   const local = await readDraft(page);
 
+  await page.context().grantPermissions(['clipboard-read','clipboard-write'],{origin:base.origin});
+  const address = page.url();
+  await page.locator('#tab-finish').click();
+  const share = page.locator('#share-design');
+  if (touch) await share.tap();
+  else await share.click();
+  const message = page.locator('#notice');
+  await message.waitFor();
+  assert.equal(await message.textContent(),'Design link copied.');
+  const link = new URL(await page.evaluate(() => navigator.clipboard.readText()));
+  assert.equal(link.origin,base.origin);
+  assert.equal(link.pathname,base.pathname);
+  assert.match(link.hash,/^#d=.+$/);
+  assert.equal(page.url(),address);
+  assert.equal(await readDraft(page),local);
+  await page.locator('#tab-pattern').click();
+
   const high = new URL(base);
   high.hash = 'd=' + configurations[2].share;
   await page.evaluate(fragment => {
