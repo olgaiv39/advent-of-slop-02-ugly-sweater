@@ -136,3 +136,22 @@ test('Life chart maps the requested board without recomputing another generation
     assert.equal(chart.cells[y * 80 + x], occupancy.has(v * side + u) ? 1 : accent ? 2 : 0);
   }
 });
+
+test('superseded sources share one outstanding task and complete only the final request', async () => {
+  const replay = new LifeReplay();
+  const tasks = simulatedTasks();
+  const published = [];
+  for (let seed = 1; seed <= 32; seed++) {
+    replay.request(String(seed), () => fixtureBoard(side, seed), 512,
+      board => published.push({ seed, board }), tasks.nextTask, tasks.now);
+  }
+  assert.equal(tasks.pending, 1, 'superseded replay tasks must not accumulate');
+  assert.equal(published.length, 0);
+  await tasks.drain();
+  assert.deepEqual(published, [{ seed: 32, board: new LifeSession(fixtureBoard(side, 32)).seek(512) }]);
+  replay.clear();
+  const replacement = fixtureBoard(side, 33);
+  replay.request('32', () => replacement, 0,
+    board => published.push({ seed: 33, board }), tasks.nextTask, tasks.now);
+  assert.deepEqual(published.at(-1), { seed: 33, board: replacement });
+});

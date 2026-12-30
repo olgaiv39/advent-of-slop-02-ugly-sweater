@@ -10,11 +10,28 @@ function yieldTask() {
 }
 
 export class LifeReplay {
-  #revision = 0;
+  #pending: (() => void) | undefined;
+  #waiting = false;
   #key: string | undefined;
   #session: LifeSession | undefined;
 
-  cancel() { this.#revision++; }
+  cancel() { this.#pending = undefined; }
+
+  #resume = () => {
+    this.#waiting = false;
+    const pending = this.#pending;
+    this.#pending = undefined;
+    pending?.();
+  };
+
+  #continue(batch: () => void, yieldNow: Schedule) {
+    // Replace the continuation without queueing another task for obsolete work.
+    this.#pending = batch;
+    if (!this.#waiting) {
+      this.#waiting = true;
+      void yieldNow().then(this.#resume);
+    }
+  }
 
   clear() {
     this.cancel();
@@ -24,7 +41,7 @@ export class LifeReplay {
 
   request(key: string, initial: () => Uint8Array, target: number, publish: (board: Uint8Array) => void,
     yieldNow = yieldTask, now = () => performance.now()): void {
-    const revision = ++this.#revision;
+    this.cancel();
     if (!this.#session || this.#key !== key) {
       this.#session = new LifeSession(initial());
       this.#key = key;
@@ -32,14 +49,13 @@ export class LifeReplay {
     const session = this.#session;
     session.prepare(target);
     const batch = () => {
-      if (revision !== this.#revision) return;
       const deadline = now() + budgetMs;
       for (let count = 0; session.generation < target && count < maxBatch; count++) {
         session.advance();
         if (now() >= deadline) break;
       }
       if (session.generation === target) publish(session.snapshot());
-      else void yieldNow().then(batch);
+      else this.#continue(batch, yieldNow);
     };
     batch();
   }
