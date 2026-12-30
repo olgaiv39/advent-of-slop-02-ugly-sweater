@@ -122,6 +122,7 @@ el('draft-open').addEventListener('click', () => {
     const local = retainedLocal;
     retainedLocal = undefined;
     draft.protect();
+    draft.stage(local);
     replace(local, -1, false);
     notice('Recovered the unsaved design from this tab.');
     return;
