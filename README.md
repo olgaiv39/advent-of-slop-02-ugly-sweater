@@ -25,7 +25,7 @@ Choose a preset or generator in **Pattern**. Adjust colour, locks, stitch densit
 
 **Knit it** animates the construction from the waistband upwards. Speed and optional needle sounds are available below the worktable. Use the preview zoom buttons and drag to pan, or focus the preview and use +, −, 0 and the arrow keys.
 
-**Finish** offers a transparent 3000 × 2229 sweater PNG, a postcard, a printable decorative colourwork chart and JSON export or import. The chart provides colour placement only. The latest design is saved in this browser, and **Copy design link** encodes it in a shareable URL.
+**Finish** offers a transparent 3000 × 2229 sweater PNG, a postcard, a printable decorative colourwork chart and JSON export or import. The chart provides colour placement only. Local edits save in this browser. Shared links and imports open separately from your local draft. Use **Open local draft** to return to it, or **Save as local draft** to adopt the open design. The studio asks before replacing an existing draft. **Copy design link** encodes the open design in a shareable URL.
 
 ## Implementation and sources
 

@@ -305,6 +305,9 @@ async function browser() {
     const { root } = await call('DOM.getDocument');
     const { nodeId } = await call('DOM.querySelector', { nodeId: root.nodeId, selector: '#import' });
     await call('DOM.setFileInputFiles', { nodeId, files: [customFile] });
+    await eventually(async () => (await query('#seed', 'el.value')) === '414141');
+    await click('#draft-save');
+    if ((await query('#draft-save', 'el.textContent')) === 'Replace local draft') await click('#draft-save');
     await eventually(async () => (await current())?.seed === 414141);
     await call('Page.navigate', { url: 'about:blank' });
     await nav();
