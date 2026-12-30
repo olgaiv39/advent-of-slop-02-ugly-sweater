@@ -986,10 +986,14 @@ importInput.addEventListener('change', async () => {
 
 el('share-design').addEventListener('click', async () => {
   const url = location.origin + location.pathname + '#d=' + shareCode(design);
+  const revision = renderRevision;
+  const address = location.href;
+  const isCurrent = () => revision === renderRevision && address === location.href;
   try {
     await navigator.clipboard.writeText(url);
-    notice('Design link copied.');
+    if (isCurrent()) notice('Design link copied.');
   } catch {
+    if (!isCurrent()) return;
     history.replaceState(null, '', url);
     notice('Copy the design link from your address bar.');
   }

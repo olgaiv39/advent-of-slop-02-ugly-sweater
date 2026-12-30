@@ -36,8 +36,19 @@ module.exports = async ({page, assert, base, touch}) => {
 
   const high = new URL(base);
   high.hash = 'd=' + configurations[2].share;
-  await page.goto(high.href);
+  await page.evaluate(fragment => {
+    Object.defineProperty(navigator,'clipboard',{value:{writeText:() => new Promise((_,reject) => {
+      window.rejectClipboard = reject;
+    })},configurable:true});
+    document.querySelector('#share-design').click();
+    location.hash = fragment;
+  },high.hash);
   await generation(page,512);
+  await page.evaluate(async () => {
+    window.rejectClipboard(new DOMException('Denied','NotAllowedError'));
+    await new Promise(resolve => requestAnimationFrame(resolve));
+  });
+  assert.equal(new URL(page.url()).hash,high.hash);
   assert.equal(await readDraft(page),local);
   const highFrame = await page.locator('#sweater').evaluate(canvas => canvas.toDataURL());
   // Enter and leave playback in one task, before the first interval can tick.
