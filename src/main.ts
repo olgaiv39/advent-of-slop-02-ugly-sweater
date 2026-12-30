@@ -1,10 +1,15 @@
 import './style.css';
 import {
-  cellAt, defaults, elementary, explanations, fractalNames, generate, hash, initialNames, lifeNames, modes,
+  cellAt, defaults, elementary, explanations, fractalNames, generate, hash, initialNames, lifeNames, lifeSource, lifeStart, modes,
   nextSeed, palettes, preset, presets, readCode, rulePresets, shareCode, TILE, validate,
 } from './patterns';
-import type { Design, Mode, Palette } from './patterns';
+import type { Design, Mode, Palette, Pattern } from './patterns';
 import { garmentPreview, H, makeChart, makePostcard, paintGarment, W } from './garment';
+
+import { MAX_GENERATION } from './life.ts';
+import { LifeReplay } from './life-scheduler.ts';
+import { DraftStore, STORAGE_KEY } from './storage.ts';
+import { latestRequest, PointerStroke } from './interactions.ts';
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = el<HTMLCanvasElement>('sweater');
@@ -15,15 +20,27 @@ const optionPanel = el('mode-options');
 const stage = el('stage');
 const wrap = el('garment-wrap');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const storageKey = 'knit-happens-design-v1';
+const draft = new DraftStore({
+  read: () => localStorage.getItem(STORAGE_KEY),
+  write: value => localStorage.setItem(STORAGE_KEY, value),
+});
+const replay = new LifeReplay();
+const imports = latestRequest();
 const levelNames = ['Respectable', 'Family Dinner', 'Office Christmas Party', 'A Questionable Decision', 'HR Incident'];
 let startingNote = '';
 let design = restore();
-let pattern = generate(design);
+type Preview = { design: Design; label: string; key: string; pattern: Pattern };
+let rendered: (Preview & { scale: number }) | undefined;
+let completed: Preview | undefined;
+let renderRevision = 0;
+let renderDirty = true;
+let closeStroke: (() => void) | undefined;
+let retainedLocal: Design | undefined;
 let renderFrame = 0;
 let savedTimer = 0;
 let lifeTimer = 0;
-let currentPreset = presets.findIndex((_, i) => shareCode(preset(i)) === shareCode(design));
+const startingCode = shareCode(design);
+let currentPreset = presets.findIndex((_, i) => shareCode(preset(i)) === startingCode);
 let brush = 1;
 let tool: 'paint' | 'erase' | 'fill' = 'paint';
 let mirrorX = false, mirrorY = false;
@@ -32,15 +49,15 @@ let editorCursor = { x: 0, y: 0 };
 let notifyTimer = 0;
 
 function restore() {
+  const local = draft.load();
   if (location.hash.startsWith('#d=')) {
-    try { return readCode(location.hash.slice(3)); }
-    catch { startingNote = 'This design link could not be opened.'; }
+    try {
+      const shared = readCode(location.hash.slice(3));
+      draft.openPreview('shared');
+      return shared;
+    } catch { startingNote = 'This design link could not be opened.'; }
   }
-  try {
-    const saved = localStorage.getItem(storageKey);
-    if (saved) return validate(JSON.parse(saved));
-  } catch { /* Start with the workshop sample when storage is unavailable. */ }
-  return defaults();
+  return local;
 }
 
 function notice(message: string) {
@@ -51,53 +68,172 @@ function notice(message: string) {
   notifyTimer = window.setTimeout(() => { box.hidden = true; }, 5400);
 }
 
-function writeDesign() {
-  savedTimer = 0;
-  try { localStorage.setItem(storageKey, JSON.stringify(design)); }
-  catch { /* Keep the current design usable in a private browsing context. */ }
+function draftStatus() {
+  const messages = {
+    local: '',
+    shared: 'This shared design is separate from your local draft.',
+    imported: 'This imported design is separate from your local draft.',
+    protected: 'The existing local draft is protected. You can save this design separately as JSON.',
+    conflict: 'The local draft changed in another tab. This design is still open here.',
+    unavailable: 'Local storage is unavailable. This design is still open here.',
+    failed: 'The local draft could not be saved. You can retry or export JSON.',
+    'replacement-failed': 'The local draft could not be replaced. You can retry or export JSON.',
+  };
+  const confirmation = draft.confirming;
+  const panel = el('draft-status');
+  panel.hidden = draft.status === 'local';
+  el('draft-message').textContent = confirmation
+    ? 'Replace the existing local draft with this design?'
+    : messages[draft.status];
+  el('draft-save').textContent = confirmation ? 'Replace local draft'
+    : draft.status === 'failed' ? 'Retry saving' : 'Save as local draft';
+  el('draft-cancel').hidden = !confirmation;
 }
 
-function persist(edit = true) {
-  if (edit && location.hash.startsWith('#d=')) history.replaceState(null, '', location.pathname + location.search);
+function writeDesign() {
+  window.clearTimeout(savedTimer);
+  savedTimer = 0;
+  draft.flush();
+  draftStatus();
+}
+
+function persist() {
+  if (location.hash.startsWith('#d=')) history.replaceState(null, '', location.pathname + location.search);
+  draft.stage(design);
+  draftStatus();
   window.clearTimeout(savedTimer);
   savedTimer = window.setTimeout(writeDesign, 100);
 }
 
-window.addEventListener('pagehide', () => {
-  if (savedTimer) {
-    window.clearTimeout(savedTimer);
-    writeDesign();
+el('draft-save').addEventListener('click', () => {
+  draft.saveExplicitly(design);
+  if (draft.status === 'local') {
+    retainedLocal = undefined;
+    notice('Local draft saved.');
+  }
+  draftStatus();
+});
+el('draft-cancel').addEventListener('click', () => {
+  draft.cancelReplacement();
+  draftStatus();
+});
+el('draft-open').addEventListener('click', () => {
+  if (retainedLocal) {
+    const local = retainedLocal;
+    retainedLocal = undefined;
+    draft.protect();
+    draft.stage(local);
+    replace(local, -1, false);
+    notice('Recovered the unsaved design from this tab.');
+    return;
+  }
+  const local = draft.openLocal();
+  if (!local) {
+    notice('No readable local draft is available.');
+    return;
+  }
+  replace(local, -1, false);
+  notice('Local draft opened.');
+});
+window.addEventListener('storage', event => {
+  if (event.key === STORAGE_KEY || event.key === null) {
+    draft.observeStorage();
+    draftStatus();
   }
 });
+window.addEventListener('pagehide', () => {
+  if (savedTimer) writeDesign();
+  replay.cancel();
+  cancelAnimationFrame(renderFrame);
+  renderFrame = 0;
+  completed = undefined;
+  renderDirty = true;
+});
+window.addEventListener('pageshow', requestPaint);
 
 function label() {
   return currentPreset < 0 ? modes[design.mode] : presets[currentPreset]!.name;
 }
 
-function repaint() {
-  renderFrame = 0;
-  pattern = generate(design);
+function projectionKey({ locks: _locks, density: _density, palette: _palette, ...inputs }: Design) {
+  return JSON.stringify(inputs);
+}
+
+function paint(preview: Preview) {
+  const { design: shown, pattern } = preview;
   const scale = Math.min(1.7, Math.max(.8, stage.clientWidth / W * devicePixelRatio));
-  paintGarment(canvas, design, pattern, scale);
-  canvas.setAttribute('aria-label', label() + ', knitted sweater in ' + design.palette + ' colours');
-  drawDemo();
-  const level = Math.min(4, Math.floor((design.ugly + 12) / 25));
-  el('ugly-level').textContent = design.ugly + ' · ' + levelNames[level];
+  const redraw = !rendered || rendered.pattern !== pattern || rendered.design.density !== shown.density || rendered.scale !== scale;
+  rendered = { ...preview, scale };
+  if (redraw) {
+    paintGarment(canvas, shown, pattern, scale);
+    drawDemo();
+  }
+  canvas.setAttribute('aria-label', preview.label + ', knitted sweater in ' + shown.palette + ' colours');
+  const level = Math.min(4, Math.floor((shown.ugly + 12) / 25));
+  el('ugly-level').textContent = shown.ugly + ' · ' + levelNames[level];
   el('ugly-score').textContent = pattern.score + ' / 100';
   el('metrics').textContent = 'Fictional score · ' + pattern.metrics[0] + '% marked stitches · ' + pattern.metrics[1] + '% collisions · ' + pattern.metrics[2] + ' yarn clashes';
-  el('design-name').textContent = label();
-  if (knitState === 'ready') el('stage-label').textContent = 'SEED ' + design.seed + ' / ' + String(design.colors.length) + ' YARNS';
+  el('design-name').textContent = preview.label;
+  if (knitState === 'ready') el('stage-label').textContent = 'SEED ' + shown.seed + ' / ' + String(shown.colors.length) + ' YARNS';
+  lifeStatus();
+}
+
+function repaint() {
+  renderFrame = 0;
+  if (completed) {
+    const preview = completed;
+    completed = undefined;
+    paint(preview);
+    return;
+  }
+  if (!renderDirty) {
+    if (rendered) paint(rendered);
+    return;
+  }
+  renderDirty = false;
+  const snapshot = structuredClone(design);
+  const title = label();
+  const key = projectionKey(snapshot);
+  const cachedPattern = rendered?.key === key ? rendered.pattern : undefined;
+  if (cachedPattern || snapshot.mode !== 2) {
+    paint({ design: snapshot, label: title, key, pattern: cachedPattern ?? generate(snapshot) });
+    return;
+  }
+
+  const revision = renderRevision;
+  let inFrame = true;
+  replay.request(lifeSource(snapshot), () => lifeStart(snapshot.life, snapshot.seed), snapshot.gen, board => {
+    if (revision !== renderRevision) return;
+    const preview = { design: snapshot, label: title, key, pattern: generate(snapshot, board) };
+    if (inFrame) paint(preview);
+    else {
+      completed = preview;
+      requestPaint();
+    }
+  });
+  inFrame = false;
 }
 
 function requestPaint() {
   if (!renderFrame) renderFrame = requestAnimationFrame(repaint);
 }
 
+function designChanged() {
+  imports.cancel();
+  replay.cancel();
+  if (design.mode !== 2) replay.clear();
+  renderRevision++;
+  renderDirty = true;
+  completed = undefined;
+  lifeStatus();
+  requestPaint();
+}
+
 function changed() {
   currentPreset = -1;
   presetSelect.value = '-1';
+  designChanged();
   persist();
-  requestPaint();
 }
 
 function options(select: HTMLSelectElement, values: readonly string[], namesAsValues = false) {
@@ -136,7 +272,8 @@ fold.addEventListener('click', () => {
 
 const explanationsText = el('explanation');
 function drawDemo() {
-  if (!el('demo').parentElement?.hasAttribute('open')) return;
+  if (!rendered || !el('demo').parentElement?.hasAttribute('open')) return;
+  const { design, pattern } = rendered;
   const demo = el<HTMLCanvasElement>('demo');
   const c = demo.getContext('2d')!;
   const scale = 3;
@@ -199,10 +336,12 @@ function sync() {
   el<HTMLInputElement>('seed').value = String(design.seed);
   swatches();
   buildSettings();
-  requestPaint();
+  designChanged();
 }
 
 function replace(next: Design, index = -1, edit = true) {
+  closeStroke?.();
+  replay.clear();
   stopLife();
   finishKnit(false);
   design = next;
@@ -211,7 +350,13 @@ function replace(next: Design, index = -1, edit = true) {
   redoStack = [];
   resetZoom();
   sync();
-  persist(edit);
+  if (edit) persist();
+  else {
+    if (draft.status !== 'shared' && location.hash.startsWith('#d=')) {
+      history.replaceState(null, '', location.pathname + location.search);
+    }
+    draftStatus();
+  }
 }
 
 presetSelect.addEventListener('change', () => {
@@ -250,6 +395,8 @@ function bindSelect(id: string, values: readonly string[], value: number, update
 }
 
 function buildSettings() {
+  closeStroke?.();
+  closeStroke = undefined;
   explanationsText.textContent = explanations[design.mode]!;
   if (design.mode === 0 || design.mode === 4) {
     optionPanel.innerHTML = range('motif', 'Motif density', 20, 100, design.motif) + range('repeat', 'Repetition', 1, 4, design.repeat)
@@ -285,13 +432,18 @@ function buildSettings() {
     bindSelect('initial', initialNames, design.initial, v => { design.initial = v; });
   } else if (design.mode === 2) {
     optionPanel.innerHTML = choices('life-seed', 'Starting colony') +
-      '<div class="action-row"><button type="button" class="outline" id="life-play">Play</button><button type="button" class="outline" id="life-step">Step</button><button type="button" class="quiet" id="life-restart">Restart</button><output id="generation"></output></div>';
+      '<div class="action-row"><button type="button" class="outline" id="life-play">Play</button><button type="button" class="outline" id="life-step">Step</button><button type="button" class="quiet" id="life-restart">Restart</button><output id="generation"></output><span id="life-pending" role="status" hidden></span></div>';
     bindSelect('life-seed', lifeNames, design.life, value => { stopLife(); design.life = value; design.gen = 0; lifeStatus(); });
     el('life-play').addEventListener('click', () => {
       if (lifeTimer) stopLife();
       else {
-        if (design.gen === 512) design.gen = 0;
-        lifeTimer = window.setInterval(lifeStep, 380);
+        if (design.gen === MAX_GENERATION) {
+          design.gen = 0;
+          changed();
+        }
+        lifeTimer = window.setInterval(() => {
+          if (matchesLifePreview()) lifeStep();
+        }, 380);
         lifeStatus();
       }
     });
@@ -312,26 +464,47 @@ function buildSettings() {
   } else buildEditor();
 }
 
+function matchesLifePreview() {
+  const shown = rendered?.design;
+  return shown?.mode === 2 && shown.gen === design.gen && lifeSource(shown) === lifeSource(design);
+}
+
 function lifeStatus() {
   const output = document.getElementById('generation');
   if (output) {
-    output.textContent = 'Generation ' + design.gen;
+    const shown = rendered?.design;
+    const generation = shown?.mode === 2 ? 'Generation ' + shown.gen : '';
+    if (output.textContent !== generation) output.textContent = generation;
+    const pending = el('life-pending');
+    pending.hidden = design.mode !== 2 || matchesLifePreview();
+    const status = pending.hidden ? '' : 'Preparing generation ' + design.gen + '…';
+    if (pending.textContent !== status) pending.textContent = status;
     el('life-play').textContent = lifeTimer ? 'Pause' : 'Play';
   }
 }
 function stopLife() {
+  if (lifeTimer && design.mode === 2 && !matchesLifePreview()) {
+    // Drop queued playback work and finish only the last accepted target while paused.
+    replay.cancel();
+    completed = undefined;
+    renderRevision++;
+    renderDirty = true;
+    requestPaint();
+  }
   window.clearInterval(lifeTimer);
   lifeTimer = 0;
   lifeStatus();
 }
 function lifeStep() {
-  if (design.gen >= 512) { stopLife(); return; }
+  if (design.gen >= MAX_GENERATION) { stopLife(); return; }
   design.gen++;
   lifeStatus();
   changed();
 }
 
 function buildEditor() {
+  editorCursor.x = Math.min(editorCursor.x, design.tileWidth - 1);
+  editorCursor.y = Math.min(editorCursor.y, design.tileHeight - 1);
   optionPanel.innerHTML = `<div class="editor">
     <div class="paint-colors" id="paint-colors" role="group" aria-label="Paint yarn"></div>
     <div class="action-row" role="group" aria-label="Paint tools">
@@ -375,7 +548,8 @@ function buildEditor() {
       } else control.value = String(design[key]);
     });
   }
-  let pending: number[] | null = null;
+  const stroke = new PointerStroke();
+  let captured: number | undefined;
   let previous: { x: number; y: number } | null = null;
   function paintPointer(event: PointerEvent) {
     const rect = editor.getBoundingClientRect();
@@ -393,19 +567,27 @@ function buildEditor() {
     changed();
   }
   editor.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || pending) return;
+    if (event.button !== 0 || !stroke.start(event.pointerId, design.tile)) return;
+    captured = event.pointerId;
     editor.setPointerCapture(event.pointerId);
-    pending = [...design.tile];
     paintPointer(event);
   });
   editor.addEventListener('pointermove', event => {
-    if (editor.hasPointerCapture(event.pointerId) && pending && tool !== 'fill') paintPointer(event);
+    if (stroke.owns(event.pointerId) && editor.hasPointerCapture(event.pointerId) && tool !== 'fill') paintPointer(event);
   });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) editor.addEventListener(type, () => {
-    if (pending) remember(pending);
-    pending = previous = null;
+  function finishStroke(pointer: number) {
+    const before = stroke.finish(pointer);
+    if (!before) return;
+    captured = undefined;
+    previous = null;
+    if (editor.hasPointerCapture(pointer)) editor.releasePointerCapture(pointer);
+    remember(before);
     drawEditor();
-  });
+  }
+  closeStroke = () => { if (captured !== undefined) finishStroke(captured); };
+  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) {
+    editor.addEventListener(type, event => finishStroke(event.pointerId));
+  }
   editor.addEventListener('focus', drawEditor);
   editor.addEventListener('blur', drawEditor);
   editor.addEventListener('keydown', event => {
@@ -692,7 +874,9 @@ function knitMask() {
   const x = W * edge / 100;
   const hasWool = (x > 286 && x < 716) || (bottom > 229 && bottom < 590 && x > 110 && x < 890);
   thread.style.visibility = hasWool ? 'visible' : 'hidden';
-  threadYarn.setAttribute('stroke', design.colors[cellAt(pattern, Math.floor(x / 8), rows - row)]!);
+  if (rendered) {
+    threadYarn.setAttribute('stroke', rendered.design.colors[cellAt(rendered.pattern, Math.floor(x / 8), rows - row)]!);
+  }
   threadYarn.setAttribute('d', `M${x - 3} ${top + 2}q27 -14 49 1t62 -4`);
   needle.setAttribute('d', `M${x - 4} ${top + 4}l43 -13`);
   el('stage-label').textContent = 'KNITTING · ROW ' + (row + 1) + ' / ' + rows;
@@ -755,18 +939,24 @@ function save(blob: Blob, filename: string) {
 document.querySelectorAll<HTMLButtonElement>('[data-export]').forEach(button => button.addEventListener('click', async () => {
   const type = button.dataset.export;
   const filename = 'knit-happens-' + type;
+  const snapshot = structuredClone(design);
+  const title = label();
   if (type === 'json') {
-    save(new Blob([JSON.stringify(design, null, 2)], { type: 'application/json' }), filename + '.json');
+    save(new Blob([JSON.stringify(snapshot, null, 2)], { type: 'application/json' }), filename + '.json');
     return;
   }
+  const cachedPattern = rendered?.key === projectionKey(snapshot) ? rendered.pattern : undefined;
   button.disabled = true;
   try {
-    // Let the browser paint the disabled control before rasterizing an export.
     await new Promise(resolve => requestAnimationFrame(resolve));
-    const active = generate(design);
-    const image = type === 'chart' ? makeChart(design, active, label()) : type === 'postcard'
-      ? makePostcard(design, active, label())
-      : garmentPreview(design, active, 3);
+    const board = !cachedPattern && snapshot.mode === 2
+      ? await new Promise<Uint8Array>(resolve => new LifeReplay().request(
+        lifeSource(snapshot), () => lifeStart(snapshot.life, snapshot.seed), snapshot.gen, resolve))
+      : undefined;
+    const active = cachedPattern ?? generate(snapshot, board);
+    const image = type === 'chart' ? makeChart(snapshot, active, title) : type === 'postcard'
+      ? makePostcard(snapshot, active, title)
+      : garmentPreview(snapshot, active, 3);
     const png = await new Promise<Blob | null>(resolve => image.toBlob(resolve, 'image/png'));
     if (!png) throw new Error('PNG unavailable');
     save(png, filename + '.png');
@@ -781,22 +971,31 @@ el('import-button').addEventListener('click', () => importInput.click());
 importInput.addEventListener('change', async () => {
   const file = importInput.files?.[0];
   if (!file) return;
+  importInput.value = '';
+  const request = imports.begin();
   try {
     if (file.size > 32000) throw new Error('Configuration files must be under 32 KB.');
     const next = validate(JSON.parse(await file.text()));
-    replace(next);
+    if (!imports.isCurrent(request)) return;
+    openPreview(next, 'imported');
     notice('Design imported.');
   } catch (error) {
-    notice(error instanceof Error ? error.message : 'The configuration could not be opened.');
-  } finally { importInput.value = ''; }
+    if (imports.isCurrent(request)) {
+      notice(error instanceof Error ? error.message : 'The configuration could not be opened.');
+    }
+  }
 });
 
 el('share-design').addEventListener('click', async () => {
   const url = location.origin + location.pathname + '#d=' + shareCode(design);
+  const revision = renderRevision;
+  const address = location.href;
+  const isCurrent = () => revision === renderRevision && address === location.href;
   try {
     await navigator.clipboard.writeText(url);
-    notice('Design link copied.');
+    if (isCurrent()) notice('Design link copied.');
   } catch {
+    if (!isCurrent()) return;
     history.replaceState(null, '', url);
     notice('Copy the design link from your address bar.');
   }
@@ -805,14 +1004,23 @@ el('reset').addEventListener('click', () => {
   replace(defaults(), 0);
   notice('Restored Grandma’s Algorithm.');
 });
+function openPreview(next: Design, source: 'shared' | 'imported') {
+  if (savedTimer) writeDesign();
+  if (draft.status !== 'shared' && draft.status !== 'imported' && draft.dirty) {
+    retainedLocal = structuredClone(design);
+  }
+  draft.openPreview(source);
+  replace(next, -1, false);
+}
+
 window.addEventListener('hashchange', () => {
   if (location.hash.startsWith('#d=')) {
-    try { replace(readCode(location.hash.slice(3)), -1, false); }
+    try { openPreview(readCode(location.hash.slice(3)), 'shared'); }
     catch { notice('This design link could not be opened.'); }
   }
 });
 
 sync();
 resetZoom();
-persist(false);
+draftStatus();
 if (startingNote) notice(startingNote);

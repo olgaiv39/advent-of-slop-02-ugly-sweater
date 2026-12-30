@@ -1,3 +1,6 @@
+import { LIFE_SIZE, LifeSession, MAX_GENERATION } from './life.ts';
+export { LIFE_SIZE, stepLife } from './life.ts';
+
 export const modes = ['Nordic Geometry', 'Cellular Automata', 'Conway’s Game of Life', 'Fractal Christmas', 'Glitch Christmas', 'Design Your Own'] as const;
 export type Mode = 0 | 1 | 2 | 3 | 4 | 5;
 export const palettes = {
@@ -40,7 +43,6 @@ export interface Design {
 }
 
 export const TILE = 24;
-export const LIFE_SIZE = 48;
 export const CHART_W = 80;
 export const CHART_H = 88;
 const mod = (x: number, n: number) => ((x % n) + n) % n;
@@ -90,7 +92,7 @@ export function preset(index: number): Design {
 
 const ranges = {
   mode: [0, 5], seed: [0, 4294967295], ugly: [0, 100], density: [35, 85], motif: [20, 100],
-  repeat: [1, 4], rule: [0, 255], initial: [0, 3], life: [0, 3], gen: [0, 512], fractal: [0, 3],
+  repeat: [1, 4], rule: [0, 255], initial: [0, 3], life: [0, 3], gen: [0, MAX_GENERATION], fractal: [0, 3],
   depth: [1, 7], tileWidth: [6, 24], tileHeight: [6, 24],
 } as const;
 
@@ -143,20 +145,7 @@ export function elementary(rule: number, initial: number, seed: number, width: n
   return cells;
 }
 
-export function stepLife(cells: Uint8Array, size: number) {
-  const next = new Uint8Array(cells.length);
-  for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) {
-    let count = 0;
-    for (let j = -1; j <= 1; j++) for (let i = -1; i <= 1; i++) {
-      if (i || j) count += cells[mod(y + j, size) * size + mod(x + i, size)]!;
-    }
-    const at = y * size + x;
-    next[at] = Number(count === 3 || (count === 2 && cells[at] === 1));
-  }
-  return next;
-}
-
-function lifeStart(pattern: number, seed: number) {
+export function lifeStart(pattern: number, seed: number) {
   const board = new Uint8Array(LIFE_SIZE ** 2);
   const mark = (x: number, y: number) => { board[mod(y, LIFE_SIZE) * LIFE_SIZE + mod(x, LIFE_SIZE)] = 1; };
   if (pattern === 3) {
@@ -182,16 +171,8 @@ function lifeStart(pattern: number, seed: number) {
   return board;
 }
 
-let lifeCache: { key: string; gen: number; board: Uint8Array } | undefined;
-
-export function lifeBoard(d: Design) {
-  const key = d.life + '/' + d.seed;
-  if (!lifeCache || lifeCache.key !== key || lifeCache.gen > d.gen) lifeCache = { key, gen: 0, board: lifeStart(d.life, d.seed) };
-  while (lifeCache.gen < d.gen) {
-    lifeCache.board = stepLife(lifeCache.board, LIFE_SIZE);
-    lifeCache.gen++;
-  }
-  return lifeCache.board;
+export function lifeSource(d: Design) {
+  return d.life === 3 ? `3/${d.seed}` : String(d.life);
 }
 
 const motifs: Record<string, string[]> = {
@@ -292,8 +273,8 @@ export interface Pattern {
   metrics: [number, number, number];
 }
 
-export function generate(d: Design): Pattern {
-  const life = d.mode === 2 ? lifeBoard(d) : null;
+export function generate(d: Design, life?: Uint8Array): Pattern {
+  if (d.mode === 2) life ??= new LifeSession(lifeStart(d.life, d.seed)).seek(d.gen);
   const auto = d.mode === 1 ? elementary(d.rule, d.initial, d.seed, CHART_W, CHART_H) : null;
   const fractal = d.mode === 3 ? fractalBoard(d) : null;
   const cells = new Uint8Array(CHART_W * CHART_H);
