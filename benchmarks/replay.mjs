@@ -69,7 +69,7 @@ async function workflow(name,initial,expected) {
   if(name==='warm-forward'){await request(511);targets=[512];}
   else if(name==='checkpoint-rewind'){await request(512);targets=[327];}
   else if(name==='mixed'){await request(410);targets=[96,411,273,512];}
-  else if(name==='burst')targets=[512,156,501,220,511];
+  else if(name==='burst')targets=[512,500,480,460,511];
   else targets=[512];
   const initialTrace={steps:session.trace.steps,slices:session.trace.slices.length,delays:session.trace.delays.length,
     commits:session.trace.published.length};
