@@ -46,7 +46,7 @@ async function serve(){
       });
       await page.addInitScript(({saved,kind})=>{
         if(kind==='save')localStorage.setItem('knit-happens-design-v1',saved);
-        window.lifeBench={longTasks:[],yieldDelay:[],painted:[]};
+        window.lifeBench={longTasks:[],yieldDelay:[]};
         if(PerformanceObserver.supportedEntryTypes.includes('longtask')){
           const observer=new PerformanceObserver(list=>window.lifeBench.longTasks.push(...list.getEntries().map(e=>({at:e.startTime,duration:e.duration}))));
           observer.observe({type:'longtask',buffered:true});
@@ -59,17 +59,13 @@ async function serve(){
             window.lifeBench.yieldDelay.push(performance.now()-at);
           };
         }
-        const observer=new MutationObserver(()=>{
-          const label=document.querySelector('#generation')?.textContent;
-          if(label&&label!==window.lifeBench.painted.at(-1)?.label)window.lifeBench.painted.push({label,at:performance.now()});
-        });
-        observer.observe(document,{subtree:true,characterData:true,childList:true});
       },{saved:fixtures[512].saved,kind:label});
       const wait=target=>page.waitForFunction(t=>document.querySelector('#generation')?.textContent==='Generation '+t &&
         document.querySelector('#life-pending')?.hidden,target);
       const add=async(name,started,target)=>{
+        const latencyMs=performance.now()-started;
         const stats=await record();
-        if(i>=0)rows.push({name,iteration:i,latencyMs:performance.now()-started,target, ...stats});
+        if(i>=0)rows.push({name,iteration:i,latencyMs,target,...stats});
         await page.evaluate(()=>{window.lifeBench.longTasks=[];window.lifeBench.yieldDelay=[];});
       };
       const navigation=performance.now();
